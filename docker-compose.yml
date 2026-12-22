@@ -1,0 +1,39 @@
+# VulnSense - everything is bound to 127.0.0.1. Juice Shop is intentionally vulnerable: never expose it.
+# ZAP has NO published port: only the vulnsense container can reach it through the internal network.
+services:
+  vulnsense:
+    build: .
+    env_file: .env
+    environment:
+      ZAP_URL: http://zap:8090
+      VULNSENSE_DB: /data/vulnsense.db
+      SCAN_ROOT: /workspace
+      NUCLEI_TEMPLATES: /opt/nuclei-templates
+    ports: ["127.0.0.1:8000:8000"]
+    volumes:
+      - vs-data:/data                  # database, uploaded source code, backups
+      - ./fixtures:/workspace:ro       # read-only: VulnSense cannot modify scanned code
+    depends_on: [zap]
+    networks: [lab]
+    restart: unless-stopped
+  zap:
+    image: ghcr.io/zaproxy/zaproxy:stable
+    command: zap.sh -daemon -host 0.0.0.0 -port 8090 -config api.key=${ZAP_API_KEY} -config api.addrs.addr.name=.* -config api.addrs.addr.regex=true
+    networks: [lab]
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "curl --silent --output /dev/null --fail http://localhost:8090/ || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 60s
+
+  juice-shop:
+    image: bkimminich/juice-shop
+    ports: ["127.0.0.1:3000:3000"]
+    networks: [lab]
+    restart: unless-stopped
+networks:
+  lab: {internal: false}
+volumes:
+  vs-data: {}

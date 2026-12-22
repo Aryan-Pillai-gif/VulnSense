@@ -1,0 +1,10 @@
+.env
+*.db
+*.db-*
+*.bak-*
+__pycache__/
+.pytest_cache/
+data/
+workspace/
+venv/
+.venv/
